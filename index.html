@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>⚽ Tienda de Fútbol — Santiago Ariza</title>
+  <meta name="description" content="Ecommerce de fútbol con filtrado, carrito con Map, totales en COP, localStorage y PayPal sandbox." />
+  <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/616/616490.png" />
+  <style>
+    :root{
+      /* Paleta temática fútbol (verde césped, gris balón, blanco uniforme) */
+      --verde:#16a34a;
+      --verde-oscuro:#065f46;
+      --gris:#f3f4f6;
+      --blanco:#ffffff;
+      --negro:#111827;
+      --gris-oscuro:#1f2937;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Segoe UI',Roboto,Arial,sans-serif;background:var(--gris);color:var(--negro);padding:20px;}
+
+    header{text-align:center;margin-bottom:20px;background:var(--blanco);padding:20px;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,0.1);}
+    h1{color:var(--verde-oscuro);margin-bottom:8px;}
+    p{color:#4b5563;}
+
+    #categoria{padding:10px 12px;border-radius:8px;border:1px solid #ccc;margin-top:10px;}
+
+    #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:20px;}
+    .producto{background:var(--blanco);border:1px solid #e5e7eb;border-radius:12px;padding:12px;box-shadow:0 4px 6px rgba(0,0,0,0.05);transition:transform 0.2s ease-in-out;}
+    .producto:hover{transform:translateY(-5px);}
+    .producto img{width:100%;height:200px;object-fit:cover;border-radius:8px;margin-bottom:8px;}
+    .producto h3{color:var(--verde-oscuro);font-size:16px;margin-bottom:4px;}
+    .producto p{font-size:14px;color:#374151;margin-bottom:8px;}
+    .producto button{background:var(--verde);color:white;border:none;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background 0.3s;}
+    .producto button:hover{background:var(--verde-oscuro);}
+
+    .carrito{background:var(--blanco);padding:16px;margin-top:30px;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,0.1);max-width:700px;margin-inline:auto;}
+    .carrito h2{color:var(--verde-oscuro);margin-bottom:10px;}
+    #lista-carrito{list-style:none;margin-top:10px;margin-bottom:10px;}
+    #lista-carrito li{display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #e5e7eb;}
+    #lista-carrito button{background:var(--verde);color:white;border:none;padding:4px 8px;border-radius:6px;margin-left:6px;cursor:pointer;}
+    #lista-carrito button:hover{background:var(--verde-oscuro);}
+
+    .totales p{margin:6px 0;}
+    .totales strong{color:var(--verde-oscuro);}
+
+    .acciones{margin-top:12px;display:flex;gap:10px;}
+    .vaciar{background:#dc2626;color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;}
+    .vaciar:hover{background:#991b1b;}
+    .finalizar{background:#2563eb;color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;}
+    .finalizar:hover{background:#1e40af;}
+
+    #paypal-button-container{margin-top:16px;display:none;}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚽ Tienda de Fútbol — Santiago Ariza</h1>
+    <p>Tu tienda online de camisetas, botines y accesorios.</p>
+    <label for="categoria">Filtrar por categoría:</label>
+    <select id="categoria">
+      <option value="todos">Todos</option>
+      <option value="Camisetas">Camisetas</option>
+      <option value="Botines">Botines</option>
+      <option value="Accesorios">Accesorios</option>
+    </select>
+  </header>
+
+  <main>
+    <section id="productos"></section>
+
+    <section class="carrito">
+      <h2>🛒 Carrito de Compras (<span id="cantidad-carrito">0</span>)</h2>
+      <ul id="lista-carrito"></ul>
+
+      <div class="totales">
+        <p>Subtotal: <strong id="subtotal-text">$0</strong></p>
+        <p>Descuento: <strong id="descuento-text">$0</strong></p>
+        <p>Impuestos: <strong id="impuestos-text">$0</strong></p>
+        <p>Total: <strong id="total-text">$0</strong></p>
+      </div>
+
+      <div class="acciones">
+        <button id="btn-vaciar" class="vaciar">🧼 Vaciar</button>
+        <button id="btn-finalizar" class="finalizar">✅ Finalizar Compra</button>
+      </div>
+
+      <div id="paypal-button-container"></div>
+    </section>
+  </main>
+
+  <script src="https://www.paypal.com/sdk/js?client-id=sb&currency=COP"></script>
+  <script>
+    const formatter = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' });
+
+    const productos = [
+      { id: 1, nombre: "Camiseta Local Real Madrid 25/26", precio: 140000, categoria: "Camisetas", imagen: "https://fenixdeportes.com.co/cdn/shop/files/Disenosintitulo-2024-08-22T095804.685.png?v=1724338716&width=823" },
+      { id: 2, nombre: "Camiseta Local F.C Barcelona 25/26", precio: 140000, categoria: "Camisetas", imagen: "https://www.sportline.com.co/media/catalog/product/h/j/hj4590-456_phsfh001-2000.jpeg?optimize=medium&bg-color=255,255,255&fit=bounds&height=&width=&canvas=:" },
+      { id: 3, nombre: "Camiseta Local Liverpool F.C 25/26", precio: 140000, categoria: "Camisetas", imagen: "https://www.sportline.com.co/media/catalog/product/j/v/jv6423_apparel-front-center-view.jpg?optimize=medium&bg-color=255,255,255&fit=bounds&height=&width=&canvas=:" },
+      { id: 4, nombre: "Camiseta Local Inter de Milán 25/26", precio: 140000, categoria: "Camisetas", imagen: "https://i0.wp.com/www.auracamisetas.com/wp-content/uploads/2025/08/Inter-Milan-Local-Version-Player-25-26-1.webp?fit=800%2C800&ssl=1" },
+      { id: 5, nombre: "Camiseta Local F.C Bayern Munich 25/26", precio: 140000, categoria: "Camisetas", imagen: "https://www.sportline.com.co/media/catalog/product/j/j/jj2137_apparel-front-center-view.jpg?optimize=medium&bg-color=255,255,255&fit=bounds&height=&width=&canvas=:" }
+    ];
+
+    let carrito = new Map();
+
+    const contenedorProductos = document.getElementById("productos");
+    const listaCarrito = document.getElementById("lista-carrito");
+    const cantidadCarrito = document.getElementById("cantidad-carrito");
+    const subtotalText = document.getElementById("subtotal-text");
+    const descuentoText = document.getElementById("descuento-text");
+    const impuestosText = document.getElementById("impuestos-text");
+    const totalText = document.getElementById("total-text");
+    const paypalContainer = document.getElementById("paypal-button-container");
+
+    function renderProductos(lista) {
+      contenedorProductos.innerHTML = '';
+      lista.forEach(prod => {
+        const div = document.createElement("div");
+        div.className = "producto";
+        div.innerHTML = `
+          <img src="${prod.imagen}" alt="${prod.nombre}">
+          <h3>${prod.nombre}</h3>
+          <p>Precio: ${formatter.format(prod.precio)}</p>
+          <button data-id="${prod.id}">Agregar al carrito</button>
+        `;
+        contenedorProductos.appendChild(div);
+      });
+    }
+
+    function actualizarCarrito() {
+      listaCarrito.innerHTML = '';
+      let subtotal = 0;
+      let cantidad = 0;
+      carrito.forEach(item => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          ${item.nombre} — ${formatter.format(item.precio)} x ${item.cantidad}
+          <span>
+            <button data-dec="${item.id}">−</button>
+            <button data-inc="${item.id}">+</button>
+            <button data-del="${item.id}">❌</button>
+          </span>`;
+        listaCarrito.appendChild(li);
+        subtotal += item.precio * item.cantidad;
+        cantidad += item.cantidad;
+      });
+
+      const descuento = 0;
+      const impuestos = 0;
+      const total = subtotal - descuento + impuestos;
+
+      subtotalText.textContent = formatter.format(subtotal);
+      descuentoText.textContent = formatter.format(descuento);
+      impuestosText.textContent = formatter.format(impuestos);
+      totalText.textContent = formatter.format(total);
+      cantidadCarrito.textContent = cantidad;
+
+      paypalContainer.style.display = total > 0 ? 'block' : 'none';
+      renderPayPal(total);
+      localStorage.setItem('carrito', JSON.stringify(Array.from(carrito.entries())));
+    }
+
+    function agregar(id) {
+      const prod = productos.find(p => p.id === id);
+      const existente = carrito.get(id);
+      if (existente) existente.cantidad++;
+      else carrito.set(id, { ...prod, cantidad: 1 });
+      actualizarCarrito();
+    }
+
+    function disminuir(id) {
+      const item = carrito.get(id);
+      if (!item) return;
+      item.cantidad--;
+      if (item.cantidad <= 0) carrito.delete(id);
+      actualizarCarrito();
+    }
+
+    function eliminar(id) {
+      carrito.delete(id);
+      actualizarCarrito();
+    }
+
+    function renderPayPal(total) {
+      paypalContainer.innerHTML = '';
+      if (window.paypal && total > 0) {
+        paypal.Buttons({
+          createOrder: (data, actions) => actions.order.create({
+            purchase_units: [{ amount: { value: total.toFixed(2), currency_code: 'COP' } }]
+          }),
+          onApprove: (data, actions) => actions.order.capture().then(() => {
+            alert('¡Gracias por tu compra!');
+            carrito.clear();
+            actualizarCarrito();
+          })
+        }).render('#paypal-button-container');
+      }
+    }
+
+    document.addEventListener('click', e => {
+      if (e.target.dataset.id) agregar(+e.target.dataset.id);
+      if (e.target.dataset.inc) agregar(+e.target.dataset.inc);
+      if (e.target.dataset.dec) disminuir(+e.target.dataset.dec);
+      if (e.target.dataset.del) eliminar(+e.target.dataset.del);
+    });
+
+    document.getElementById('btn-vaciar').addEventListener('click', () => {
+      if (confirm('¿Vaciar carrito?')) {
+        carrito.clear();
+        actualizarCarrito();
+      }
+    });
+
+    document.getElementById('btn-finalizar').addEventListener('click', () => {
+      if (carrito.size === 0) {
+        alert('El carrito está vacío');
+        return;
+      }
+      alert('Compra finalizada. ¡Gracias!');
+      carrito.clear();
+      actualizarCarrito();
+    });
+
+    document.getElementById('categoria').addEventListener('change', e => {
+      const cat = e.target.value;
+      const lista = cat === 'todos' ? productos : productos.filter(p => p.categoria === cat);
+      renderProductos(lista);
+    });
+
+    // Inicialización
+    const guardado = localStorage.getItem('carrito');
+    if (guardado) carrito = new Map(JSON.parse(guardado));
+
+    renderProductos(productos);
+    actualizarCarrito();
+  </script>
+</body>
+</html>
